@@ -1133,6 +1133,7 @@ function Index() {
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
+              )}
             </div>
           )}
           {monthExpenses.length === 0 ? (

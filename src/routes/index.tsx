@@ -1101,11 +1101,14 @@ function Index() {
               최근 내역 <span className="text-xs text-muted-foreground font-normal">({monthExpenses.length}건)</span>
             </h2>
           </div>
-          {monthExpenses.length > 0 && (
+          {(monthExpenses.length > 0 || expenses.length > 0) && (
             <div className="flex flex-wrap items-center gap-2 mb-3 px-1">
-              <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5" onClick={copyExportText}>
-                <Copy className="size-3.5" /> {monthLabel} 텍스트 복사
-              </Button>
+              {monthExpenses.length > 0 && (
+                <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5" onClick={copyExportText}>
+                  <Copy className="size-3.5" /> {monthLabel} 텍스트 복사
+                </Button>
+              )}
+              {expenses.length > 0 && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5 text-destructive hover:text-destructive">

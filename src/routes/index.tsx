@@ -52,6 +52,10 @@ export const Route = createFileRoute("/")({
     meta: [
       { title: "스냅가계부 · AI 영수증 분석" },
       { name: "description", content: "결제 스크린샷을 업로드하면 AI가 자동으로 가계부에 정리해드립니다." },
+      { property: "og:title", content: "스냅가계부 · AI 영수증 분석" },
+      { property: "og:description", content: "결제 스크린샷을 분석하고 지출 내역을 확인·수정하는 가계부입니다." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Index,
@@ -1229,7 +1233,7 @@ function Index() {
 
         {/* Edit dialog */}
         <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
-          <DialogContent className="max-w-md">
+          <DialogContent className="max-w-md max-h-[85dvh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>내역 수정</DialogTitle>
             </DialogHeader>

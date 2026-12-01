@@ -3,7 +3,38 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
-  ({ className, type, ...props }, ref) => {
+  ({ className, type, onFocus, onBlur, ...props }, ref) => {
+    const cancelFocusScroll = React.useRef<(() => void) | null>(null);
+
+    React.useEffect(() => () => cancelFocusScroll.current?.(), []);
+
+    const handleFocus: React.FocusEventHandler<HTMLInputElement> = (event) => {
+      onFocus?.(event);
+      cancelFocusScroll.current?.();
+      if (!window.matchMedia("(pointer: coarse)").matches) return;
+
+      const input = event.currentTarget;
+      const viewport = window.visualViewport;
+      let timer: ReturnType<typeof setTimeout>;
+      const keepVisible = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          if (document.activeElement === input) {
+            // Scroll nested previews too, after the keyboard finishes opening.
+            input.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+          }
+        }, 350);
+      };
+      viewport?.addEventListener("resize", keepVisible);
+      window.addEventListener("resize", keepVisible);
+      keepVisible();
+      cancelFocusScroll.current = () => {
+        clearTimeout(timer);
+        viewport?.removeEventListener("resize", keepVisible);
+        window.removeEventListener("resize", keepVisible);
+      };
+    };
+
     return (
       <input
         type={type}
@@ -13,6 +44,12 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
         )}
         ref={ref}
         {...props}
+        onFocus={handleFocus}
+        onBlur={(event) => {
+          cancelFocusScroll.current?.();
+          cancelFocusScroll.current = null;
+          onBlur?.(event);
+        }}
       />
     );
   },

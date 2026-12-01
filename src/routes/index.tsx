@@ -129,7 +129,7 @@ function toLocalInput(iso: string) {
 const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
-const MAX_AI_DATA_URL_LENGTH = 14_000_000;
+const MAX_AI_DATA_URL_LENGTH = 2_500_000;
 const MAX_IMAGE_SIDE = 1800;
 
 const readAsDataUrl = (file: File) =>
@@ -157,7 +157,7 @@ async function prepareImageForAnalysis(file: File) {
   }
 
   const originalDataUrl = await readAsDataUrl(file);
-  if (originalDataUrl.length <= MAX_AI_DATA_URL_LENGTH && file.size <= 6 * 1024 * 1024) {
+  if (originalDataUrl.length <= 1_500_000) {
     return originalDataUrl;
   }
 
@@ -173,7 +173,7 @@ async function prepareImageForAnalysis(file: File) {
     if (!ctx) throw new Error("이미지 변환을 준비하지 못했어요");
     ctx.drawImage(img, 0, 0, width, height);
 
-    for (const quality of [0.88, 0.78, 0.68, 0.58]) {
+    for (const quality of [0.85, 0.75, 0.65, 0.55, 0.45]) {
       const compressed = canvas.toDataURL("image/jpeg", quality);
       if (compressed.length <= MAX_AI_DATA_URL_LENGTH) return compressed;
     }
@@ -416,7 +416,21 @@ function Index() {
       setAnalysisStatus(`${index + 1}/${totalFiles}장 분석 중...`);
       const dataUrl = await prepareImageForAnalysis(file);
       try {
-        const result = await analyze({ data: { imageDataUrl: dataUrl } });
+        let result: Awaited<ReturnType<typeof analyze>> | null = null;
+        let lastErr: unknown = null;
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          try {
+            if (attempt > 0) {
+              setAnalysisStatus(`${index + 1}/${totalFiles}장 다시 시도 중... (${attempt + 1}/3)`);
+              await new Promise((r) => setTimeout(r, 1500 * attempt));
+            }
+            result = await analyze({ data: { imageDataUrl: dataUrl } });
+            break;
+          } catch (e) {
+            lastErr = e;
+          }
+        }
+        if (!result) throw lastErr ?? new Error("분석 실패");
         const items = result.expenses ?? [];
         if (items.length === 0) return 0;
         const newDrafts: Draft[] = items.map((it) => ({
@@ -433,9 +447,9 @@ function Index() {
         setDraftList((prev) => [...prev, ...newDrafts]);
         return newDrafts.length;
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : "분석 실패";
-        toast.error(`${file.name}: ${msg}`);
-        return 0;
+        const raw = err instanceof Error ? err.message : "분석 실패";
+        const msg = /load failed|failed to fetch|network/i.test(raw) ? "연결이 끊겼어요" : raw;
+        throw new Error(msg);
       }
     },
     [analyze],
@@ -456,16 +470,19 @@ function Index() {
       setAnalysisStatus("업로드 준비 중...");
       try {
         const results: number[] = [];
+        const failed: string[] = [];
         for (let i = 0; i < imageFiles.length; i += 1) {
           try {
             results.push(await analyzeOne(imageFiles[i], i === 0, i, imageFiles.length));
           } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : "분석 실패";
-            toast.error(`${imageFiles[i].name}: ${msg}`);
+            failed.push(`${i + 1}번째`);
             results.push(0);
           }
         }
         const total = results.reduce((a, b) => a + b, 0);
+        if (failed.length > 0) {
+          toast.error(`${failed.length}장 분석 실패: ${failed.join(", ")} — 실패한 사진만 다시 올려주세요`);
+        }
         if (total === 0) {
           toast.error("결제 내역을 찾지 못했어요");
           setPreview(null);
